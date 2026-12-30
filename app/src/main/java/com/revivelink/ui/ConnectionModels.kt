@@ -18,7 +18,7 @@ data class StreamQualityPreset(
 
 val DefaultQualityPresets = listOf(
     StreamQualityPreset(
-        title = "Low Latency",
+        title = "Fast",
         subtitle = "720p • 60 FPS • H.264",
         badge = "⚡ FAST",
         maxSize = 720,
@@ -37,7 +37,7 @@ val DefaultQualityPresets = listOf(
         codec = "h264"
     ),
     StreamQualityPreset(
-        title = "High Quality",
+        title = "Quality",
         subtitle = "1080p • 60 FPS • H.265",
         badge = "🎥 QUALITY",
         maxSize = 1080,
