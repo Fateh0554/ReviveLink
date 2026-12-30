@@ -12,44 +12,46 @@ data class StreamQualityPreset(
     val maxSize: Int,
     val bitRate: Int,
     val maxFps: Int,
-    val isZeroLag: Boolean = false
+    val isZeroLag: Boolean = false,
+    val codec: String = "h264"
 )
 
 val DefaultQualityPresets = listOf(
     StreamQualityPreset(
-        title = "720p • 60 FPS",
-        subtitle = "Zero Lag • 4 Mbps",
-        badge = "⚡ 60 FPS",
+        title = "Low Latency",
+        subtitle = "720p • 60 FPS • H.264",
+        badge = "⚡ FAST",
         maxSize = 720,
         bitRate = 4_000_000,
         maxFps = 60,
-        isZeroLag = true
+        isZeroLag = true,
+        codec = "h264"
     ),
     StreamQualityPreset(
-        title = "720p • 30 FPS",
-        subtitle = "Lite • 2.5 Mbps",
-        badge = "🔋 STABLE",
-        maxSize = 720,
-        bitRate = 2_500_000,
-        maxFps = 30,
-        isZeroLag = true
-    ),
-    StreamQualityPreset(
-        title = "1080p • 30 FPS",
-        subtitle = "Balanced • 6 Mbps",
-        badge = "FHD",
+        title = "Balanced",
+        subtitle = "1080p • 30 FPS • H.264",
+        badge = "⚖ BALANCED",
         maxSize = 1080,
         bitRate = 6_000_000,
         maxFps = 30,
-        isZeroLag = false
+        codec = "h264"
     ),
     StreamQualityPreset(
-        title = "1080p • 60 FPS",
-        subtitle = "Pro HD • 8 Mbps",
-        badge = "PRO",
+        title = "High Quality",
+        subtitle = "1080p • 60 FPS • H.265",
+        badge = "🎥 QUALITY",
         maxSize = 1080,
         bitRate = 8_000_000,
         maxFps = 60,
-        isZeroLag = false
+        codec = "h265"
+    ),
+    StreamQualityPreset(
+        title = "Custom",
+        subtitle = "Manual stream settings",
+        badge = "⚙ CUSTOM",
+        maxSize = 1280,
+        bitRate = 8_000_000,
+        maxFps = 30,
+        codec = "h264"
     )
 )
