@@ -295,27 +295,35 @@ class VideoDecoder(
                 var targetCodec: MediaCodec? = null
                 var retries = 0
 
-                while (inputIndex < 0 && isRunning && isActive && retries < 20) {
-                    synchronized(codecLock) {
-                        targetCodec = mediaCodec
-                        if (targetCodec != null && isRunning && isActive) {
-                            try {
-                                inputIndex = targetCodec!!.dequeueInputBuffer(10_000)
-                            } catch (_: Exception) {
-                                inputIndex = -1
-                            }
+                // Never hold codecLock while waiting for an input buffer.
+                // The renderer must be free to drain output buffers while the
+                // feeder waits, otherwise both sides can stall under load.
+                while (inputIndex < 0 && isRunning && isActive && retries < 50) {
+                    targetCodec = synchronized(codecLock) { mediaCodec }
+                    val codec = targetCodec ?: break
+
+                    try {
+                        // Non-blocking poll keeps the render coroutine responsive.
+                        inputIndex = codec.dequeueInputBuffer(0)
+                    } catch (e: IllegalStateException) {
+                        if (isRunning && isActive) {
+                            Log.w(TAG, "Decoder input poll failed: ${e.message}")
                         }
+                        inputIndex = -1
+                    } catch (_: Exception) {
+                        inputIndex = -1
                     }
+
                     if (inputIndex < 0 && isRunning && isActive) {
                         retries++
-                        delay(5)
+                        delay(1)
                     }
                 }
 
                 if (inputIndex >= 0 && isRunning && isActive) {
                     synchronized(codecLock) {
                         val codec = mediaCodec
-                        if (codec != null && codec == targetCodec && isRunning && isActive) {
+                        if (codec != null && codec === targetCodec && isRunning && isActive) {
                             try {
                                 val inputBuffer: ByteBuffer? = codec.getInputBuffer(inputIndex)
                                 if (inputBuffer != null) {
@@ -328,6 +336,8 @@ class VideoDecoder(
                             }
                         }
                     }
+                } else if (isRunning && isActive && retries >= 50) {
+                    Log.w(TAG, "Decoder input starvation: no input buffer after 50 ms; packet skipped (size=$packetSize)")
                 }
             } catch (e: IllegalStateException) {
                 if (!isRunning || !isActive) break
