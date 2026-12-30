@@ -1,6 +1,8 @@
 name: Android debug build
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main, fateh/low-latency-video-only]
   workflow_dispatch:
