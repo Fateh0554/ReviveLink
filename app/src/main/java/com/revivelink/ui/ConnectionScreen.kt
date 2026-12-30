@@ -201,7 +201,7 @@ fun ConnectionScreen(
                     customBitRate = bitrate.toString()
                     customFps = fps.toString()
                     sharedPrefs.edit().putInt("custom_size", size).putInt("custom_bitrate_mbps", bitrate).putInt("custom_fps", fps).putString("custom_codec", customCodec).putInt("last_preset_index", presets.lastIndex).apply()
-                    selectedPreset = StreamQualityPreset(title = "Custom", subtitle = "$size px • $fps FPS • \${customCodec.uppercase()}", badge = "⚙ CUSTOM", maxSize = size, bitRate = bitrate * 1_000_000, maxFps = fps, codec = customCodec)
+                    selectedPreset = StreamQualityPreset(title = "Custom", subtitle = "$size px • $fps FPS • ${customCodec.uppercase()}", badge = "⚙ CUSTOM", maxSize = size, bitRate = bitrate * 1_000_000, maxFps = fps, codec = customCodec)
                     showCustomSettings = false
                 }) { Text("Save settings") }
             },
