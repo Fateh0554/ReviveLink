@@ -62,6 +62,7 @@ class ScrcpySession(
     private var lastMaxSize: Int = 1280
     private var lastBitRate: Int = 8000000
     private var lastMaxFps: Int = 30
+    private var lastVideoCodec: String = "h264"
     private var lastIsUsb: Boolean = false
     private var lastAutoRotate: Boolean = false
     var currentSurface: Surface? = null
@@ -111,13 +112,15 @@ class ScrcpySession(
         maxSize: Int = 1280,
         bitRate: Int = 8000000,
         maxFps: Int = 30,
-        autoRotate: Boolean = false
+        autoRotate: Boolean = false,
+        videoCodec: String = "h264"
     ) {
         lastHost = host
         lastPort = port
         lastMaxSize = maxSize
         lastBitRate = bitRate
         lastMaxFps = maxFps
+        lastVideoCodec = videoCodec
         lastIsUsb = false
         lastAutoRotate = autoRotate
         currentSurface = surface
@@ -127,7 +130,7 @@ class ScrcpySession(
         connectJob = coroutineScope.launch {
             try {
                 disconnectInternal()
-                connectInternal(host, port, surface, maxSize, bitRate, maxFps, autoRotate)
+                connectInternal(host, port, surface, maxSize, bitRate, maxFps, autoRotate, videoCodec)
             } catch (e: Throwable) {
                 if (!isActive) return@launch
                 Log.e(TAG, "Connection failed", e)
@@ -149,11 +152,13 @@ class ScrcpySession(
         maxSize: Int = 1280,
         bitRate: Int = 8000000,
         maxFps: Int = 30,
-        autoRotate: Boolean = false
+        autoRotate: Boolean = false,
+        videoCodec: String = "h264"
     ) {
         lastMaxSize = maxSize
         lastBitRate = bitRate
         lastMaxFps = maxFps
+        lastVideoCodec = videoCodec
         lastIsUsb = true
         lastAutoRotate = autoRotate
         currentSurface = surface
@@ -170,7 +175,7 @@ class ScrcpySession(
                 _state.value = SessionState.Connecting("Starting USB bridge...")
                 val bridge = usbAdbManager.startBridge(usbDev, coroutineScope)
 
-                connectInternal("127.0.0.1", bridge.port, surface, maxSize, bitRate, maxFps, autoRotate)
+                connectInternal("127.0.0.1", bridge.port, surface, maxSize, bitRate, maxFps, autoRotate, videoCodec)
             } catch (e: Throwable) {
                 if (!isActive) return@launch
                 Log.e(TAG, "USB Connection failed", e)
@@ -197,7 +202,8 @@ class ScrcpySession(
                 maxSize = lastMaxSize,
                 bitRate = lastBitRate,
                 maxFps = lastMaxFps,
-                autoRotate = lastAutoRotate
+                autoRotate = lastAutoRotate,
+                videoCodec = lastVideoCodec
             )
         } else {
             connect(
@@ -207,7 +213,8 @@ class ScrcpySession(
                 maxSize = lastMaxSize,
                 bitRate = lastBitRate,
                 maxFps = lastMaxFps,
-                autoRotate = lastAutoRotate
+                autoRotate = lastAutoRotate,
+                videoCodec = lastVideoCodec
             )
         }
     }
@@ -219,7 +226,8 @@ class ScrcpySession(
         maxSize: Int,
         bitRate: Int,
         maxFps: Int,
-        autoRotate: Boolean = false
+        autoRotate: Boolean = false,
+        videoCodec: String = "h264"
     ) {
         _state.value = SessionState.Connecting("Connecting to device via ADB ($host:$port)...")
         adbManager.connect(host, port)
@@ -232,7 +240,8 @@ class ScrcpySession(
             maxSize = maxSize,
             bitRate = bitRate,
             maxFps = maxFps,
-            lockPortrait = !autoRotate
+            lockPortrait = !autoRotate,
+            videoCodec = videoCodec
         )
 
         // Give server process time to initialize its Unix domain socket
