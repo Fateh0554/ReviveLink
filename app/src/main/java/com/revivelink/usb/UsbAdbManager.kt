@@ -13,9 +13,13 @@ import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.Closeable
@@ -44,6 +48,16 @@ class UsbAdbManager(private val context: Context) {
     private val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
     private var activeBridge: UsbAdbBridge? = null
 
+    private val _discoveredDevice = MutableStateFlow<DiscoveredAdbDevice?>(null)
+    val discoveredDevice: StateFlow<DiscoveredAdbDevice?> = _discoveredDevice.asStateFlow()
+
+    private var usbReceiver: BroadcastReceiver? = null
+    private var isReceiverRegistered = false
+    private var pendingAutoConnect = false
+    private var onAttachedCallback: ((DiscoveredAdbDevice) -> Unit)? = null
+    private var onDetachedCallback: (() -> Unit)? = null
+    private var onPermissionResultCallback: ((granted: Boolean, device: DiscoveredAdbDevice?, autoConnect: Boolean) -> Unit)? = null
+
     data class DiscoveredAdbDevice(
         val device: UsbDevice,
         val usbInterface: UsbInterface,
@@ -51,6 +65,80 @@ class UsbAdbManager(private val context: Context) {
         val endpointOut: UsbEndpoint,
         val hasPermission: Boolean
     )
+
+    fun refreshDevice(): DiscoveredAdbDevice? {
+        val found = findConnectedAdbDevice()
+        _discoveredDevice.value = found
+        return found
+    }
+
+    fun registerReceiver(
+        onAttached: ((DiscoveredAdbDevice) -> Unit)? = null,
+        onDetached: (() -> Unit)? = null,
+        onPermissionResult: ((granted: Boolean, device: DiscoveredAdbDevice?, autoConnect: Boolean) -> Unit)? = null
+    ) {
+        onAttachedCallback = onAttached
+        onDetachedCallback = onDetached
+        onPermissionResultCallback = onPermissionResult
+        refreshDevice()
+
+        if (isReceiverRegistered) return
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                when (intent.action) {
+                    ACTION_USB_PERMISSION -> {
+                        val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                        val shouldAutoConnect = pendingAutoConnect
+                        pendingAutoConnect = false
+                        val updated = refreshDevice()
+                        Log.i(TAG, "USB permission result: granted=$granted, autoConnect=$shouldAutoConnect, device=${updated?.device?.productName}")
+                        onPermissionResultCallback?.invoke(granted, updated, shouldAutoConnect)
+                    }
+
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                        Log.i(TAG, "USB device attached")
+                        val updated = refreshDevice()
+                        if (updated != null) {
+                            onAttachedCallback?.invoke(updated)
+                        }
+                    }
+
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                        Log.i(TAG, "USB device detached")
+                        val updated = refreshDevice()
+                        if (updated == null) {
+                            pendingAutoConnect = false
+                            onDetachedCallback?.invoke()
+                        }
+                    }
+                }
+            }
+        }
+
+        val filter = IntentFilter().apply {
+            addAction(ACTION_USB_PERMISSION)
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+
+        // RECEIVER_EXPORTED ensures system-dispatched USB permission PendingIntents are delivered on Android 14+.
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        usbReceiver = receiver
+        isReceiverRegistered = true
+    }
+
+    fun unregisterReceiver() {
+        val receiver = usbReceiver ?: return
+        try {
+            context.unregisterReceiver(receiver)
+        } catch (_: IllegalArgumentException) {}
+        usbReceiver = null
+        isReceiverRegistered = false
+        onAttachedCallback = null
+        onDetachedCallback = null
+        onPermissionResultCallback = null
+    }
 
     fun findConnectedAdbDevice(): DiscoveredAdbDevice? {
         val deviceList = usbManager.deviceList
@@ -89,7 +177,8 @@ class UsbAdbManager(private val context: Context) {
         return null
     }
 
-    fun requestPermission(device: UsbDevice) {
+    fun requestPermission(device: UsbDevice, autoConnectOnGrant: Boolean = false) {
+        pendingAutoConnect = autoConnectOnGrant
         val intent = Intent(ACTION_USB_PERMISSION).apply {
             setPackage(context.packageName)
         }

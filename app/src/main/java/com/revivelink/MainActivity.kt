@@ -33,7 +33,8 @@ data class ConnectionParams(
     val port: Int,
     val preset: StreamQualityPreset,
     val turnScreenOff: Boolean = true,
-    val isUsb: Boolean = false
+    val isUsb: Boolean = false,
+    val autoRotate: Boolean = false
 )
 
 class MainActivity : ComponentActivity() {
@@ -156,8 +157,8 @@ class MainActivity : ComponentActivity() {
                             onDisconnectDevice = { deviceId ->
                                 sessionManager.disconnectDevice(deviceId)
                             },
-                            onConnect = { ip, port, preset, turnScreenOff, isUsb ->
-                                val params = ConnectionParams(ip, port, preset, turnScreenOff, isUsb)
+                            onConnect = { ip, port, preset, turnScreenOff, isUsb, autoRotate ->
+                                val params = ConnectionParams(ip, port, preset, turnScreenOff, isUsb, autoRotate)
                                 val prefs = getSharedPreferences("ReviveLinkPrefs", android.content.Context.MODE_PRIVATE)
                                 val raw = prefs.getString("device_names_by_ip", "{}") ?: "{}"
                                 val knownName = if (!isUsb) {
@@ -184,6 +185,7 @@ class MainActivity : ComponentActivity() {
                             preset = activeDevice.params.preset,
                             initialScreenOff = activeDevice.params.turnScreenOff,
                             isUsb = activeDevice.params.isUsb,
+                            autoRotate = activeDevice.params.autoRotate,
                             connectedDevices = connectedDevices,
                             onSwitchDevice = { targetId ->
                                 sessionManager.switchTo(targetId)

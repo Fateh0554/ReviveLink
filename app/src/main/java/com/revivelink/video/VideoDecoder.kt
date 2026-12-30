@@ -228,14 +228,21 @@ class VideoDecoder(
                 
                 // Handle dynamic SessionMeta packet injected during server reset (e.g., rotation)
                 if ((ptsAndFlags and FLAG_SESSION) != 0L) {
-                    val flags = (ptsAndFlags ushr 32).toInt()
                     val newWidth = ptsAndFlags.toInt()
                     val newHeight = dis.readInt() // 3rd part of SessionMeta is height
                     Log.i(TAG, "Dynamic session reset detected! New size: ${newWidth}x${newHeight}")
-                    
-                    // We can notify the UI of the new dimension.
-                    // The server will immediately follow up with a CONFIG packet and an IDR frame.
-                    onDimensionChanged(newWidth, newHeight)
+                    if (newWidth > 0 && newHeight > 0) {
+                        maxDim = maxOf(newWidth, newHeight, maxDim)
+                        cachedFormat?.let { fmt ->
+                            fmt.setInteger(MediaFormat.KEY_WIDTH, newWidth)
+                            fmt.setInteger(MediaFormat.KEY_HEIGHT, newHeight)
+                            try {
+                                fmt.setInteger(MediaFormat.KEY_MAX_WIDTH, maxDim)
+                                fmt.setInteger(MediaFormat.KEY_MAX_HEIGHT, maxDim)
+                            } catch (_: Exception) {}
+                        }
+                        onDimensionChanged(newWidth, newHeight)
+                    }
                     continue
                 }
 
@@ -263,7 +270,13 @@ class VideoDecoder(
                     cachedConfigData = configBytes
 
                     if (isNewConfig) {
-                        Log.i(TAG, "Dynamic SPS/PPS change detected (${configBytes.size} bytes) - feeding in-band to decoder")
+                        Log.i(TAG, "Dynamic SPS/PPS change detected (${configBytes.size} bytes) - recreating decoder cleanly for rotation stability")
+                        if (hasValidSurface && surface.isValid) {
+                            synchronized(codecLock) {
+                                recreateCodecOnSurface(surface)
+                            }
+                            continue
+                        }
                     } else if (hasReceivedInitialConfig) {
                         // Repeated identical SPS/PPS packet - skip queueing to avoid redundant overhead
                         continue

@@ -96,6 +96,7 @@ fun MirrorScreen(
     preset: StreamQualityPreset,
     initialScreenOff: Boolean = true,
     isUsb: Boolean = false,
+    autoRotate: Boolean = false,
     connectedDevices: List<ManagedDevice> = emptyList(),
     onSwitchDevice: (String) -> Unit = {},
     onAddDevice: () -> Unit = {},
@@ -124,10 +125,29 @@ fun MirrorScreen(
     }
 
     DisposableEffect(deviceId) {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        activity?.requestedOrientation = if (autoRotate) {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         onDispose {
             // Keep warm ADB session alive in DeviceSessionManager; detach surface only
             session.notifySurfaceDestroyed()
+        }
+    }
+
+    LaunchedEffect(autoRotate, sessionState) {
+        if (!autoRotate) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            return@LaunchedEffect
+        }
+        val st = sessionState
+        if (st is SessionState.Connected && st.width > 0 && st.height > 0) {
+            activity?.requestedOrientation = if (st.width > st.height) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
         }
     }
 
@@ -202,7 +222,8 @@ fun MirrorScreen(
                                         surface = holder.surface,
                                         maxSize = preset.maxSize,
                                         bitRate = preset.bitRate,
-                                        maxFps = preset.maxFps
+                                        maxFps = preset.maxFps,
+                                        autoRotate = autoRotate
                                     )
                                 } else {
                                     session.connect(
@@ -211,7 +232,8 @@ fun MirrorScreen(
                                         surface = holder.surface,
                                         maxSize = preset.maxSize,
                                         bitRate = preset.bitRate,
-                                        maxFps = preset.maxFps
+                                        maxFps = preset.maxFps,
+                                        autoRotate = autoRotate
                                     )
                                 }
                             }

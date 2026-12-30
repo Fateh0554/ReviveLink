@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -319,6 +320,45 @@ fun ScreenOffRow(
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = "Turn target screen off",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MonoTextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = { if (enabled) onCheckedChange(it) },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MonoBg,
+                checkedTrackColor = MonoTextPrimary,
+                uncheckedThumbColor = MonoTextSecondary,
+                uncheckedTrackColor = MonoSurfaceAlt,
+                uncheckedBorderColor = MonoBorder
+            )
+        )
+    }
+}
+
+@Composable
+fun AutoRotateRow(
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = androidx.compose.material.icons.Icons.Default.ScreenRotation,
+            contentDescription = null,
+            tint = if (checked) MonoTextPrimary else MonoTextMuted,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = "Auto-rotate (Landscape)",
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = MonoTextPrimary,

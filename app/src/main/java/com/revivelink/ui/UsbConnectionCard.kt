@@ -161,22 +161,11 @@ fun UsbConnectionCard(
                             }
                         }
                     } else {
-                        Button(
-                            onClick = { onRequestPermission(discoveredUsbDevice.device) },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(34.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) {
-                            Text(
-                                text = "Grant USB Permission",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Black
-                            )
-                        }
+                        Text(
+                            text = "Tap Connect below to allow USB access and start mirroring automatically",
+                            fontSize = 11.5.sp,
+                            color = MonoTextSecondary
+                        )
                     }
                 } else {
                     Text(

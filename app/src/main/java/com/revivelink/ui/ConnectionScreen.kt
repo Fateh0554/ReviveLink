@@ -45,12 +45,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,7 +78,7 @@ import kotlinx.coroutines.launch
 fun ConnectionScreen(
     sessionState: SessionState,
     usbAdbManager: UsbAdbManager,
-    onConnect: (ip: String, port: Int, preset: StreamQualityPreset, turnScreenOff: Boolean, isUsb: Boolean) -> Unit,
+    onConnect: (ip: String, port: Int, preset: StreamQualityPreset, turnScreenOff: Boolean, isUsb: Boolean, autoRotate: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     connectedDevices: List<ManagedDevice> = emptyList(),
     onResumeDevice: (String) -> Unit = {},
@@ -119,7 +121,10 @@ fun ConnectionScreen(
     var turnScreenOffOnConnect by remember {
         mutableStateOf(sharedPrefs.getBoolean("last_screen_off", true))
     }
-    var discoveredUsbDevice by remember { mutableStateOf<UsbAdbManager.DiscoveredAdbDevice?>(null) }
+    var autoRotateOnConnect by remember {
+        mutableStateOf(sharedPrefs.getBoolean("last_auto_rotate", false))
+    }
+    val discoveredUsbDevice by usbAdbManager.discoveredDevice.collectAsState()
 
     var isSwitchingToWireless by remember { mutableStateOf(false) }
     var switchStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -140,16 +145,53 @@ fun ConnectionScreen(
         updateManager.checkForUpdates(force = false)
     }
 
-    LaunchedEffect(selectedMode) {
-        if (selectedMode == ConnectionMode.USB) {
-            discoveredUsbDevice = usbAdbManager.findConnectedAdbDevice()
-        }
-    }
-
     val presets = remember { DefaultQualityPresets }
     var selectedPreset by remember {
         val savedIndex = sharedPrefs.getInt("last_preset_index", 0)
         mutableStateOf(presets.getOrElse(savedIndex) { presets[0] })
+    }
+    val currentPreset by rememberUpdatedState(selectedPreset)
+    val currentScreenOff by rememberUpdatedState(turnScreenOffOnConnect)
+    val currentAutoRotate by rememberUpdatedState(autoRotateOnConnect)
+    val currentOnConnect by rememberUpdatedState(onConnect)
+    val currentOnDisconnectDevice by rememberUpdatedState(onDisconnectDevice)
+
+    // Register reactive USB attach/detach/permission receiver for plug-and-play flow
+    DisposableEffect(usbAdbManager) {
+        usbAdbManager.registerReceiver(
+            onAttached = {
+                selectedMode = ConnectionMode.USB
+                switchStatusMessage = null
+            },
+            onDetached = {
+                switchStatusMessage = null
+                currentOnDisconnectDevice("usb")
+            },
+            onPermissionResult = { granted, device, autoConnect ->
+                if (granted && device != null) {
+                    switchStatusMessage = null
+                    if (autoConnect) {
+                        currentOnConnect("", 0, currentPreset, currentScreenOff, true, currentAutoRotate)
+                    }
+                } else if (!granted) {
+                    switchStatusIsError = true
+                    switchStatusMessage = "USB permission denied. Tap Connect to allow again."
+                }
+            }
+        )
+        // If an ADB USB device is already plugged in on launch, switch straight to USB tab
+        if (usbAdbManager.discoveredDevice.value != null) {
+            selectedMode = ConnectionMode.USB
+        }
+        onDispose {
+            usbAdbManager.unregisterReceiver()
+        }
+    }
+
+    LaunchedEffect(selectedMode) {
+        if (selectedMode == ConnectionMode.USB) {
+            usbAdbManager.refreshDevice()
+        }
     }
     val isConnecting = sessionState is SessionState.Connecting
     val isUsbMode = selectedMode == ConnectionMode.USB
@@ -178,7 +220,7 @@ fun ConnectionScreen(
                 savedIps = newSet.toList()
                 deviceNamesByIp = newNames.toMap()
                 showDiscoveryScreen = false
-                onConnect(selectedIp, selectedPort, selectedPreset, turnScreenOffOnConnect, false)
+                onConnect(selectedIp, selectedPort, selectedPreset, turnScreenOffOnConnect, false, autoRotateOnConnect)
             },
             onBack = { showDiscoveryScreen = false }
         )
@@ -191,7 +233,7 @@ fun ConnectionScreen(
     }
 
     val canConnect = if (isUsbMode) {
-        discoveredUsbDevice != null && discoveredUsbDevice!!.hasPermission
+        discoveredUsbDevice != null
     } else {
         ipAddress.isNotBlank()
     }
@@ -217,7 +259,7 @@ fun ConnectionScreen(
                 onSelectMode = { mode ->
                     selectedMode = mode
                     if (mode == ConnectionMode.USB) {
-                        discoveredUsbDevice = usbAdbManager.findConnectedAdbDevice()
+                        usbAdbManager.refreshDevice()
                     }
                 },
                 onOpenAbout = { showAboutDialog = true }
@@ -438,8 +480,10 @@ fun ConnectionScreen(
                             isSwitchingToWireless = isSwitchingToWireless,
                             switchStatusMessage = switchStatusMessage,
                             switchStatusIsError = switchStatusIsError,
-                            onRefresh = { discoveredUsbDevice = usbAdbManager.findConnectedAdbDevice() },
-                            onRequestPermission = { dev -> usbAdbManager.requestPermission(dev) },
+                            onRefresh = { usbAdbManager.refreshDevice() },
+                            onRequestPermission = { dev ->
+                                usbAdbManager.requestPermission(dev, autoConnectOnGrant = true)
+                            },
                             onSwitchToWireless = {
                                 isSwitchingToWireless = true
                                 switchStatusMessage = null
@@ -527,6 +571,17 @@ fun ConnectionScreen(
                             sharedPrefs.edit().putBoolean("last_screen_off", it).apply()
                         }
                     )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    AutoRotateRow(
+                        checked = autoRotateOnConnect,
+                        enabled = !isConnecting,
+                        onCheckedChange = {
+                            autoRotateOnConnect = it
+                            sharedPrefs.edit().putBoolean("last_auto_rotate", it).apply()
+                        }
+                    )
                 }
             }
 
@@ -538,10 +593,21 @@ fun ConnectionScreen(
                 isUsbMode = isUsbMode,
                 canConnect = canConnect,
                 onClick = {
+                    if (isUsbMode) {
+                        val usbDev = usbAdbManager.refreshDevice()
+                        if (usbDev != null && !usbDev.hasPermission) {
+                            usbAdbManager.requestPermission(usbDev.device, autoConnectOnGrant = true)
+                            return@ConnectActionButton
+                        }
+                        if (usbDev == null) return@ConnectActionButton
+                        onConnect("", 0, selectedPreset, turnScreenOffOnConnect, true, autoRotateOnConnect)
+                        return@ConnectActionButton
+                    }
+
                     val port = portText.toIntOrNull() ?: AdbManager.DEFAULT_PORT
                     val trimmedIp = ipAddress.trim()
 
-                    if (trimmedIp.isNotBlank() && !isUsbMode) {
+                    if (trimmedIp.isNotBlank()) {
                         val newSet = savedIps.toMutableSet().apply { add(trimmedIp) }
                         sharedPrefs.edit()
                             .putString("last_used_ip", trimmedIp)
@@ -551,7 +617,7 @@ fun ConnectionScreen(
                         savedIps = newSet.toList()
                     }
 
-                    onConnect(trimmedIp, port, selectedPreset, turnScreenOffOnConnect, isUsbMode)
+                    onConnect(trimmedIp, port, selectedPreset, turnScreenOffOnConnect, false, autoRotateOnConnect)
                 }
             )
 
