@@ -107,6 +107,11 @@ fun MirrorScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
+    // Android TV boxes need a landscape-first, edge-to-edge receiver layout.
+    val isTvDevice = remember(context) {
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+            context.packageManager.hasSystemFeature("android.hardware.type.television")
+    }
 
     val sessionState by session.state.collectAsState()
     val fps by session.fps.collectAsState()
@@ -126,10 +131,10 @@ fun MirrorScreen(
     }
 
     DisposableEffect(deviceId) {
-        activity?.requestedOrientation = if (autoRotate) {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        activity?.requestedOrientation = when {
+            isTvDevice -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            autoRotate -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         onDispose {
             // Keep warm ADB session alive in DeviceSessionManager; detach surface only
@@ -138,6 +143,10 @@ fun MirrorScreen(
     }
 
     LaunchedEffect(autoRotate, sessionState) {
+        if (isTvDevice) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            return@LaunchedEffect
+        }
         if (!autoRotate) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             return@LaunchedEffect
@@ -208,7 +217,11 @@ fun MirrorScreen(
         ) {
             key(deviceId) {
             AndroidView(
-                modifier = if (videoRatio != null) {
+                // Fill the TV panel completely. This intentionally stretches the image
+                // on TV devices; phones keep the original aspect-ratio-preserving behavior.
+                modifier = if (isTvDevice) {
+                    Modifier.fillMaxSize()
+                } else if (videoRatio != null) {
                     Modifier.aspectRatio(videoRatio)
                 } else {
                     Modifier.fillMaxSize()
