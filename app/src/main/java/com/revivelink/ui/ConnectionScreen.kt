@@ -152,7 +152,46 @@ fun ConnectionScreen(
         mutableStateOf(presets.getOrElse(savedIndex) { presets[0] })
     }
     val currentPreset by rememberUpdatedState(selectedPreset)
+    var showCustomSettings by remember { mutableStateOf(false) }
+    var customSize by remember { mutableStateOf(sharedPrefs.getInt("custom_size", 1280).toString()) }
+    var customBitRate by remember { mutableStateOf(sharedPrefs.getInt("custom_bitrate_mbps", 8).toString()) }
+    var customFps by remember { mutableStateOf(sharedPrefs.getInt("custom_fps", 30).toString()) }
+    var customCodec by remember { mutableStateOf(sharedPrefs.getString("custom_codec", "h264") ?: "h264") }
     val currentScreenOff by rememberUpdatedState(turnScreenOffOnConnect)
+
+    if (showCustomSettings) {
+        AlertDialog(
+            onDismissRequest = { showCustomSettings = false },
+            title = { Text("Custom stream settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = customSize, onValueChange = { customSize = it.filter(Char::isDigit).take(4) }, label = { Text("Max resolution (480–2160)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    OutlinedTextField(value = customBitRate, onValueChange = { customBitRate = it.filter(Char::isDigit).take(2) }, label = { Text("Bitrate (Mbps, 1–30)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    OutlinedTextField(value = customFps, onValueChange = { customFps = it.filter(Char::isDigit).take(2) }, label = { Text("FPS (15–60)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    Text("Video codec", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("h264", "h265").forEach { codec ->
+                            androidx.compose.material3.FilterChip(selected = customCodec == codec, onClick = { customCodec = codec }, label = { Text(codec.uppercase()) })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val size = (customSize.toIntOrNull() ?: 1280).coerceIn(480, 2160)
+                    val bitrate = (customBitRate.toIntOrNull() ?: 8).coerceIn(1, 30)
+                    val fps = (customFps.toIntOrNull() ?: 30).coerceIn(15, 60)
+                    customSize = size.toString()
+                    customBitRate = bitrate.toString()
+                    customFps = fps.toString()
+                    sharedPrefs.edit().putInt("custom_size", size).putInt("custom_bitrate_mbps", bitrate).putInt("custom_fps", fps).putString("custom_codec", customCodec).putInt("last_preset_index", presets.lastIndex).apply()
+                    selectedPreset = StreamQualityPreset(title = "Custom", subtitle = "$size px • $fps FPS • \${customCodec.uppercase()}", badge = "⚙ CUSTOM", maxSize = size, bitRate = bitrate * 1_000_000, maxFps = fps, codec = customCodec)
+                    showCustomSettings = false
+                }) { Text("Save settings") }
+            },
+            dismissButton = { TextButton(onClick = { showCustomSettings = false }) { Text("Cancel") } }
+        )
+    }
     val currentAutoRotate by rememberUpdatedState(autoRotateOnConnect)
     val currentOnConnect by rememberUpdatedState(onConnect)
     val currentOnDisconnectDevice by rememberUpdatedState(onDisconnectDevice)
@@ -560,8 +599,12 @@ fun ConnectionScreen(
                         selectedPreset = selectedPreset,
                         enabled = !isConnecting,
                         onSelect = { index, preset ->
-                            selectedPreset = preset
-                            sharedPrefs.edit().putInt("last_preset_index", index).apply()
+                            if (preset.title == "Custom") {
+                                showCustomSettings = true
+                            } else {
+                                selectedPreset = preset
+                                sharedPrefs.edit().putInt("last_preset_index", index).apply()
+                            }
                         }
                     )
 
