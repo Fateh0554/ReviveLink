@@ -132,6 +132,7 @@ fun ConnectionScreen(
 
     var showPairingDialog by remember { mutableStateOf(false) }
     var showDiscoveryScreen by remember { mutableStateOf(false) }
+    var showSupportScreen by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showQuickGuideDialog by remember { mutableStateOf(false) }
 
@@ -196,6 +197,11 @@ fun ConnectionScreen(
     val isConnecting = sessionState is SessionState.Connecting
     val isUsbMode = selectedMode == ConnectionMode.USB
     val hasUpdateBadge = updateState is UpdateState.Available || updateState is UpdateState.ReadyToInstall
+
+    if (showSupportScreen) {
+        SupportScreen(onBack = { showSupportScreen = false })
+        return
+    }
 
     if (showDiscoveryScreen) {
         BackHandler { showDiscoveryScreen = false }
@@ -621,7 +627,24 @@ fun ConnectionScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 8. Subtle link to dedicated Support screen
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                TextButton(onClick = { showSupportScreen = true }) {
+                    Text(
+                        text = "Support ReviveLink",
+                        color = MonoTextMuted,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 

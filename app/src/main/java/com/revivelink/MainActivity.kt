@@ -1,6 +1,7 @@
 package com.revivelink
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var sessionManager: DeviceSessionManager
 
+    @Volatile
+    private var isMirroringActive: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -64,6 +68,7 @@ class MainActivity : ComponentActivity() {
                         activeDeviceId?.let { id -> connectedDevices.firstOrNull { it.id == id } }
                     }
                     val isMirroring = !showConnectionScreen && activeDevice != null
+                    isMirroringActive = isMirroring
 
                     val activeSessionState: SessionState = if (activeDevice != null) {
                         val st by activeDevice.session.state.collectAsState()
@@ -211,6 +216,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isMirroringActive) {
+            val ctrl = sessionManager.getActiveDevice()?.session?.controller
+            if (ctrl != null) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_VOLUME_UP -> {
+                        if (event.action == KeyEvent.ACTION_DOWN) ctrl.sendVolumeUp()
+                        return true
+                    }
+                    KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                        if (event.action == KeyEvent.ACTION_DOWN) ctrl.sendVolumeDown()
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun setImmersiveMode(immersive: Boolean) {

@@ -19,3 +19,9 @@
   Once a sound, evidence-backed engineering decision is made, the agent must stand by that decision and NOT reverse its recommendation simply because the user expresses doubt or asks a leading question—unless genuinely new technical constraints or requirements are introduced.
 - **HONESTY ABOUT FEASIBILITY & TRADEOFFS:**
   Always state what Android OS / hardware / protocol actually permits vs. what is impossible or unreliable, upfront and without sugarcoating. If an approach is a bad idea long-term, say so directly and propose the optimal alternative.
+
+## 3. Concise Release Notes Policy (STRICT CONSTRAINT)
+- **KEEP RELEASE NOTES SHORT:**
+  All GitHub release notes must be brief, factual, and scannable (typically 3–6 short bullet points).
+- **NO OVER-EXPLAINING OR FLUFF:**
+  Never write marketing paragraphs, long technical essays, emoji spam, or repetitive feature recaps from previous releases. State only what changed in that release.

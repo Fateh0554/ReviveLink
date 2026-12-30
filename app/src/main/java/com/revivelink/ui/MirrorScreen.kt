@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CropSquare
@@ -181,10 +182,15 @@ fun MirrorScreen(
         var fabOffsetX by remember { mutableStateOf(-1f) }
         var fabOffsetY by remember { mutableStateOf(-1f) }
 
-        LaunchedEffect(constraints.maxWidth, constraints.maxHeight) {
-            if (fabOffsetX < 0f && constraints.maxWidth > 0) {
-                fabOffsetX = maxFabX - with(density) { 16.dp.toPx() }
-                fabOffsetY = maxFabY / 2f // Middle of the screen
+        LaunchedEffect(maxFabX, maxFabY) {
+            if (constraints.maxWidth <= 0 || constraints.maxHeight <= 0) return@LaunchedEffect
+            if (fabOffsetX < 0f || fabOffsetY < 0f) {
+                fabOffsetX = (maxFabX - with(density) { 16.dp.toPx() }).coerceIn(0f, maxFabX)
+                fabOffsetY = (maxFabY / 2f).coerceIn(0f, maxFabY)
+            } else {
+                // Clamp position whenever orientation/screen size changes so the button never goes off-screen
+                fabOffsetX = fabOffsetX.coerceIn(0f, maxFabX)
+                fabOffsetY = fabOffsetY.coerceIn(0f, maxFabY)
             }
         }
 
@@ -686,6 +692,28 @@ fun MirrorScreen(
                         )
                     }
                 }
+
+                // Bottom-Right Standalone Volume Button (opens remote volume slider)
+                Surface(
+                    onClick = { session.controller?.sendVolumeUp() },
+                    shape = CircleShape,
+                    color = Color(0xD909090B),
+                    border = BorderStroke(1.dp, MonoBorder),
+                    shadowElevation = 12.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 10.dp, bottom = 1.dp)
+                        .size(50.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = "Remote Volume",
+                            tint = MonoTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -698,12 +726,12 @@ fun MirrorScreen(
             shadowElevation = 8.dp,
             modifier = Modifier
                 .offset {
-                    val x = if (fabOffsetX >= 0f) fabOffsetX.roundToInt() else 0
-                    val y = if (fabOffsetY >= 0f) fabOffsetY.roundToInt() else 0
+                    val x = if (fabOffsetX >= 0f) fabOffsetX.coerceIn(0f, maxFabX).roundToInt() else 0
+                    val y = if (fabOffsetY >= 0f) fabOffsetY.coerceIn(0f, maxFabY).roundToInt() else 0
                     IntOffset(x, y)
                 }
                 .size(46.dp)
-                .pointerInput(Unit) {
+                .pointerInput(maxFabX, maxFabY) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
                         fabOffsetX = (fabOffsetX + dragAmount.x).coerceIn(0f, maxFabX)
@@ -715,7 +743,7 @@ fun MirrorScreen(
                 Icon(
                     imageVector = if (showControls) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                     contentDescription = if (showControls) "Hide Controls" else "Show Controls",
-                    tint = if (showControls) Color(0xFF94A3B8) else Color(0xFF38BDF8),
+                    tint = if (showControls) MonoTextSecondary else MonoTextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
