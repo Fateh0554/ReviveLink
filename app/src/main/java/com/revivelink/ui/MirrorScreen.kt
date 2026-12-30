@@ -242,7 +242,8 @@ fun MirrorScreen(
                                         maxSize = preset.maxSize,
                                         bitRate = preset.bitRate,
                                         maxFps = preset.maxFps,
-                                        autoRotate = autoRotate
+                                        autoRotate = autoRotate,
+                                        videoCodec = preset.codec
                                     )
                                 } else {
                                     session.connect(
@@ -252,7 +253,8 @@ fun MirrorScreen(
                                         maxSize = preset.maxSize,
                                         bitRate = preset.bitRate,
                                         maxFps = preset.maxFps,
-                                        autoRotate = autoRotate
+                                        autoRotate = autoRotate,
+                                        videoCodec = preset.codec
                                     )
                                 }
                             }
