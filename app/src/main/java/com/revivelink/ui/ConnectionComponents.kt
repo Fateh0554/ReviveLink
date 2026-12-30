@@ -274,7 +274,7 @@ fun QualityPresetRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             presets.forEachIndexed { index, preset ->
-                val isSelected = preset == selectedPreset
+                val isSelected = preset.title == selectedPreset.title
                 val shortLabel = preset.title.replace(" FPS", "").replace(" • ", "·")
                 Surface(
                     onClick = { if (enabled) onSelect(index, preset) },
