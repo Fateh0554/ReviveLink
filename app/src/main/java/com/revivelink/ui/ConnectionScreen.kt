@@ -149,7 +149,23 @@ fun ConnectionScreen(
     val presets = remember { DefaultQualityPresets }
     var selectedPreset by remember {
         val savedIndex = sharedPrefs.getInt("last_preset_index", 0)
-        mutableStateOf(presets.getOrElse(savedIndex) { presets[0] })
+        val savedPreset = presets.getOrElse(savedIndex) { presets[0] }
+        val initialPreset = if (savedPreset.title == "Custom") {
+            val size = sharedPrefs.getInt("custom_size", 1280)
+            val bitrate = sharedPrefs.getInt("custom_bitrate_mbps", 8)
+            val fps = sharedPrefs.getInt("custom_fps", 30)
+            val codec = sharedPrefs.getString("custom_codec", "h264") ?: "h264"
+            StreamQualityPreset(
+                title = "Custom",
+                subtitle = "$size px • $fps FPS • ${codec.uppercase()}",
+                badge = "⚙ CUSTOM",
+                maxSize = size,
+                bitRate = bitrate * 1_000_000,
+                maxFps = fps,
+                codec = codec
+            )
+        } else savedPreset
+        mutableStateOf(initialPreset)
     }
     val currentPreset by rememberUpdatedState(selectedPreset)
     var showCustomSettings by remember { mutableStateOf(false) }
